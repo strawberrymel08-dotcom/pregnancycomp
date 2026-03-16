@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<title>Pregnancy Complications Memory Game</title>
+<style>
+body{
+  margin:0;
+  font-family:'Poppins',sans-serif;
+  background:linear-gradient(135deg,#ffd9e7,#fff6fb);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  min-height:100vh;
+}
+.container{
+  background:white;
+  width:900px;
+  padding:30px;
+  border-radius:20px;
+  box-shadow:0 20px 40px rgba(0,0,0,0.15);
+  text-align:center;
+}
+h1{color:#ff3c8d;}
+button{
+  background:#ff3c8d;
+  color:white;
+  border:none;
+  padding:12px 20px;
+  margin:6px;
+  border-radius:8px;
+  font-size:16px;
+  cursor:pointer;
+  transition:0.2s;
+}
+button:hover{
+  background:#ff1e78;
+  transform:scale(1.05);
+}
+#board{
+  display:grid;
+  grid-template-columns:repeat(4,150px);
+  gap:15px;
+  justify-content:center;
+  margin-top:25px;
+}
+.card{
+  width:150px;
+  height:150px;
+  perspective:1000px;
+}
+.card-inner{
+  width:100%;
+  height:100%;
+  position:relative;
+  transition:transform .6s;
+  transform-style:preserve-3d;
+}
+.card.flip .card-inner{
+  transform:rotateY(180deg);
+}
+.card-front,
+.card-back{
+  position:absolute;
+  width:100%;
+  height:100%;
+  border-radius:14px;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  text-align:center;
+  padding:10px;
+  backface-visibility:hidden;
+  box-shadow:0 10px 15px rgba(0,0,0,0.15);
+}
+.card-front{
+  background:#ff8db8;
+  color:white;
+  font-size:38px;
+}
+.card-back{
+  background:white;
+  transform:rotateY(180deg);
+  font-size:14px;
+  flex-direction:column;
+  line-height:1.4;
+}
+#infoBar{
+  display:flex;
+  justify-content:center;
+  gap:25px;
+  margin-top:20px;
+  font-weight:600;
+}
+.hidden{display:none;}
+.introText{
+  max-width:600px;
+  margin:auto;
+  margin-top:20px;
+  line-height:1.6;
+  color:#555;
+}
+.startBtn{
+  margin-top:25px;
+  font-size:18px;
+  padding:14px 28px;
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- INTRO SCREEN -->
+<div id="introScreen">
+<h1>Pregnancy Complications Memory Game</h1>
+<p class="introText">
+This educational memory game helps players learn about pregnancy complications
+by matching each condition with its cause. - 
+Este juego educativo ayuda a aprender sobre las complicaciones del embarazo
+relacionando cada condición con su causa.
+</p>
+<button class="startBtn" onclick="openMenu()">Start Game</button>
+</div>
+
+<!-- MENU -->
+<div id="menu" class="hidden">
+<h1>Main Menu</h1>
+<button onclick="startGame('easy')">Fácil / Easy</button>
+<button onclick="startGame('medium')">Medio / Medium</button>
+<button onclick="startGame('hard')">Difícil / Hard</button>
+<button onclick="showBest()">Best Score</button>
+<button onclick="openGlossary()">Glossary</button>
+</div>
+
+<!-- GAME -->
+<div id="game" class="hidden">
+<div id="infoBar">
+<div id="timer">Time: 0s</div>
+<div id="score">Score: 0</div>
+<button onclick="backMenu()">Menu</button>
+</div>
+<div id="board"></div>
+</div>
+
+<!-- WIN SCREEN -->
+<div id="winScreen" class="hidden">
+<h2>🎉 You Win!</h2>
+<p id="finalScore"></p>
+<button onclick="backMenu()">Main Menu</button>
+</div>
+
+<!-- GLOSSARY -->
+<div id="glossary" class="hidden">
+<h2>Glossary / Glosario</h2>
+<div id="glossaryContent"></div>
+<button onclick="backMenu()">Main Menu</button>
+</div>
+
+<script>
+// ===== DATA =====
+const allCards=[
+{icon:"🩸",name:"Preeclampsia",es:"Preeclampsia",enCause:"High blood pressure during pregnancy",esCause:"Presión arterial alta durante el embarazo"},
+{icon:"🍬",name:"Gestational Diabetes",es:"Diabetes Gestacional",enCause:"High blood sugar during pregnancy",esCause:"Azúcar alta durante el embarazo"},
+{icon:"👶",name:"Placenta Previa",es:"Placenta Previa",enCause:"Placenta blocks the cervix",esCause:"La placenta bloquea el cuello uterino"},
+{icon:"⏳",name:"Preterm Labor",es:"Parto Prematuro",enCause:"Labor begins before week 37",esCause:"El parto inicia antes de la semana 37"},
+{icon:"🤢",name:"Hyperemesis",es:"Hiperémesis",enCause:"Severe nausea and vomiting",esCause:"Náusea y vómito severos"},
+{icon:"🧬",name:"Anemia",es:"Anemia",enCause:"Low iron / Low red blood cells",esCause:"Deficiencia de hierro / Glóbulos rojos bajos"}
+];
+
+// ===== GLOBALS =====
+let first=null,second=null,lock=false,score=0,time=0,matches=0,timer;
+let bestScore=localStorage.getItem("bestScore")||0;
+
+// ===== UI FUNCTIONS =====
+const intro=document.getElementById('introScreen');
+const menu=document.getElementById('menu');
+const game=document.getElementById('game');
+const boardEl=document.getElementById('board');
+const glossary=document.getElementById('glossary');
+const glossaryContent=document.getElementById('glossaryContent');
+
+function openMenu(){
+  intro.classList.add('hidden');
+  menu.classList.remove('hidden');
+}
+
+function startGame(level='easy'){
+  menu.classList.add('hidden');
+  game.classList.remove('hidden');
+  score=0;time=0;matches=0;
+  document.getElementById('score').innerText="Score: 0";
+  document.getElementById('timer').innerText="Time: 0s";
+  clearInterval(timer);
+  timer=setInterval(()=>{time++;document.getElementById('timer').innerText="Time: "+time+"s";},1000);
+
+  let pairCount=4;
+  if(level==='medium') pairCount=6;
+  if(level==='hard') pairCount=allCards.length;
+
+  createBoard(pairCount);
+}
+
+function createBoard(pairCount){
+  boardEl.innerHTML="";
+  let deck=[];
+  const selected=allCards.slice(0,pairCount);
+  selected.forEach(c=>{
+    deck.push({pair:c.name,text:`<div>${c.icon}</div><b>${c.name}</b><br>${c.es}`});
+    deck.push({pair:c.name,text:`<div>${c.icon}</div>${c.enCause}<br>${c.esCause}`});
+  });
+  deck.sort(()=>Math.random()-0.5);
+  deck.forEach(d=>{
+    let card=document.createElement('div');
+    card.className="card";
+    card.innerHTML=`<div class="card-inner">
+      <div class="card-front">?</div>
+      <div class="card-back">${d.text}</div>
+    </div>`;
+    card.onclick=()=>flip(card,d);
+    boardEl.appendChild(card);
+  });
+}
+
+function flip(card,data){
+  if(lock||card.classList.contains('flip')) return;
+  card.classList.add('flip');
+  playFlipSound();
+  if(!first){first={card,data};return;}
+  second={card,data};
+  checkMatch();
+}
+
+function checkMatch(){
+  if(first.data.pair===second.data.pair){
+    score+=10;matches++;
+    document.getElementById('score').innerText="Score: "+score;
+    resetTurn();
+    if(matches===boardEl.children.length/2) win();
+  }else{
+    lock=true;
+    setTimeout(()=>{first.card.classList.remove('flip');second.card.classList.remove('flip');resetTurn();},900);
+  }
+}
+
+function resetTurn(){first=null;second=null;lock=false;}
+
+function win(){
+  clearInterval(timer);
+  game.classList.add('hidden');
+  document.getElementById('finalScore').innerHTML="Score: "+score+"<br>Time: "+time+"s";
+  document.getElementById('winScreen').classList.remove('hidden');
+  if(score>bestScore){bestScore=score;localStorage.setItem("bestScore",score);}
+}
+
+function showBest(){alert("Best Score: "+bestScore);}
+
+function openGlossary(){
+  menu.classList.add('hidden');
+  glossary.classList.remove('hidden');
+  glossaryContent.innerHTML="";
+  allCards.forEach(c=>{glossaryContent.innerHTML+=`<p>${c.icon} <b>${c.name}</b><br>${c.enCause}<br>${c.esCause}</p>`;});
+}
+
+function backMenu(){
+  menu.classList.remove('hidden');
+  game.classList.add('hidden');
+  glossary.classList.add('hidden');
+  document.getElementById('winScreen').classList.add('hidden');
+  clearInterval(timer);
+}
+
+// ===== FLIP SOUND =====
+function playFlipSound(){
+  const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  const osc=audioCtx.createOscillator();
+  const gain=audioCtx.createGain();
+  osc.type='triangle';
+  osc.frequency.value=600;
+  gain.gain.setValueAtTime(0.05,audioCtx.currentTime);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime+0.1);
+}
+</script>
+</body>
+</html>
